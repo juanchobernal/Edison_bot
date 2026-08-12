@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# Instaladores/binarios grandes del fabricante (Windows-only, redistribuibles,
+# no hace falta versionarlos -- se pueden re-descargar de Hiwonder si hacen falta)
+*.exe
+*.apk
+**/IDE Installation Package/**
+**/Mobile APP Installation Package/**
+**/Driver Installation Pack/**

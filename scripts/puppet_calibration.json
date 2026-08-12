@@ -1,0 +1,12 @@
+{
+  "_comment": "Calibracion capturada a mano con torque destorqueado via xarm_tool.py (unload/read-pos/sweep), sesion 2026-08-12. Servo IDs: 1=gripper/garra, 2..4=muneca/codo/hombro, 5=LX-225(hombro), 6=base/giro -- ver 'Lesson 1 Bus Servo ID Setting'. 'range' = min/max observado moviendo el puppet a mano por su recorrido comodo (no necesariamente el limite mecanico absoluto). Servos 3 y 4 dieron rango chico (85 y 126); podria ser limite real o falta explorarlos mas a fondo -- pendiente confirmar.",
+  "neutral": {"1": 299, "2": 854, "3": 870, "4": 488, "5": 490, "6": 502},
+  "range": {
+    "1": {"min": 269, "max": 636},
+    "2": {"min": 627, "max": 981},
+    "3": {"min": 803, "max": 888},
+    "4": {"min": 462, "max": 588},
+    "5": {"min": 264, "max": 723},
+    "6": {"min": 135, "max": 953}
+  }
+}

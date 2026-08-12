@@ -1,0 +1,27 @@
+Lesson 2 Download and Start Program
+
+Video Link: https://youtu.be/x635gBsHU1Q
+
+Lesson 3 Infrared Detection Gripping
+
+Video Link: https://youtu.be/rPWF-bRiKD0
+
+Lesson 4 Joystick Control Gripping
+
+Video Link: https://youtu.be/LqDtFCWcX9o
+
+Lesson 5 Touch Detection Gripping
+
+Video Link: https://youtu.be/UzpuWxW8W6c
+
+Lesson 6 Ultrasonic Detection Gripping
+
+Video Link: https://youtu.be/VWWgxzo1VQw
+
+Lesson 6  Color Recognition Gripping
+
+Video Link: https://youtu.be/RfMk1PiHsM8
+
+Lesson 8 Knob Control Gripping
+
+Video Link: https://youtu.be/R4J5W1VVX8g
