@@ -1,6 +1,10 @@
 # macOS
 .DS_Store
 
+# Python
+__pycache__/
+*.pyc
+
 # Instaladores/binarios grandes del fabricante (Windows-only, redistribuibles,
 # no hace falta versionarlos -- se pueden re-descargar de Hiwonder si hacen falta)
 *.exe
