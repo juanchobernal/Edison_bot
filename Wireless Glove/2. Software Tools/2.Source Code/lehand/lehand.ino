@@ -518,8 +518,11 @@ void run2()
 #define SERVO_PAN          6
 
 #define BOCA_NEUTRAL    299
-#define BOCA_MIN        269
-#define BOCA_MAX        636
+#define BOCA_MIN        269  // fisicamente ABIERTA (verificado 2026-08-13 con xarm_tool.py)
+#define BOCA_MAX        636  // fisicamente CERRADA (verificado 2026-08-13 con xarm_tool.py)
+// (2026-08-13) limitar la apertura en vivo al 50% del recorrido calibrado --
+// el cierre (BOCA_MAX) queda con su rango completo, solo se topa la apertura.
+#define BOCA_OPEN_LIVE  453  // 269 + 50% de (636-269)
 
 #define ROLL_NEUTRAL    854
 #define ROLL_MIN        627
@@ -544,13 +547,19 @@ void run2()
 #define PAN_LIVE_MIN    318  // 502 - 50% de (502-135)
 #define PAN_LIVE_MAX    728  // 502 + 50% de (953-502)
 
+// (2026-08-13) restringir el Pan a un solo lado (pedido del usuario, antes se
+// movia a ambos lados del neutral). 1 = el lado derecho del puppet queda hacia
+// PAN_MAX; 0 = queda hacia PAN_MIN. CONFIRMADO EN PRUEBA REAL (2026-08-13):
+// con 1 giraba hacia la izquierda -- invertido a 0.
+#define PAN_RIGHT_IS_MAX 0
+
 // Sensibilidad gesto -> servo (posiciones por grado). AJUSTAR EN PRUEBA: son
 // valores de partida estimados a partir del rango calibrado de cada servo,
 // no fueron validados todavia con el brazo moviendose en vivo.
-#define PAN_SENSITIVITY     6.0   // (2026-08-12) subido de 3.0 -- menos giro de muneca para cubrir mas paneo
+#define PAN_SENSITIVITY     18.0  // (2026-08-13) subido de 10.0 -- seguia pidiendo demasiado giro de muneca
 #define TRONCO_SENSITIVITY  4.0   // ya no se usa (servo 5 fuera del tilt, ver run_puppet) -- se deja por si se revierte
-#define TILT_A_SENSITIVITY  0.4   // acompana el nod con un movimiento sutil (servo 3)
-#define TILT_B_PRIMARY_SENSITIVITY  4.0   // (2026-08-12) servo 4, ahora driver principal del tilt
+#define TILT_A_PRIMARY_SENSITIVITY  4.0   // (2026-08-13) servo 3, ahora driver principal del tilt
+#define TILT_B_SENSITIVITY  0.4   // acompana el nod con un movimiento sutil (servo 4)
 #define ROLL_SENSITIVITY    2.0
 
 uint16_t clampPos(float v, uint16_t lo, uint16_t hi)
@@ -574,40 +583,44 @@ void run_puppet()
     yaw_accum = 0;
   }
 
-  // Boca: potenciometro del indice. Se mapea solo la banda central del recorrido
-  // del dedo (no 500-2500 completo) para que con menos flexion ya llegue a los
-  // extremos -- AJUSTAR EN PRUEBA si sigue pidiendo mucho o muy poco recorrido.
+  // Boca: potenciometro del indice. Medido en vivo (2026-08-13): reposo ~2500,
+  // flexion completa ~500-560 -- el sensor usa bien casi todo 500-2500. La banda
+  // anterior (1000-2000, centrada) dejaba un 25% de flexion inicial sin ningun
+  // efecto (queja del usuario: "reacciona solo al 50% de recorrido"). Se subio
+  // la banda cerca del reposo y se angosto para que reaccione casi de inmediato
+  // y llegue a boca abierta con mucho menos recorrido de dedo.
   // Invertido (2026-08-12, feedback en prueba real): doblar el indice ABRE la boca.
-  #define BOCA_INPUT_MIN 1000
-  #define BOCA_INPUT_MAX 2000
-  uint16_t boca_pos = clampPos(float_map(data[1], BOCA_INPUT_MIN, BOCA_INPUT_MAX, BOCA_MAX, BOCA_MIN), BOCA_MIN, BOCA_MAX);
+  // (2026-08-13) Verificado con xarm_tool.py moviendo el servo 1 directo (sin
+  // pasar por el guante): BOCA_MIN(269) es fisicamente ABIERTA y BOCA_MAX(636)
+  // es CERRADA -- al reves de lo asumido hasta ahora (se habia asumido
+  // 269=cerrada por estar cerca de BOCA_NEUTRAL=299, nunca verificado). Con
+  // este dato: reposo (dato alto, ~2500) -> CERRADA(636), doblar (dato bajo,
+  // ~500) -> ABIERTA(269, topada al 50% via BOCA_OPEN_LIVE).
+  #define BOCA_INPUT_MIN 1800
+  #define BOCA_INPUT_MAX 2400
+  uint16_t boca_pos = clampPos(float_map(data[1], BOCA_INPUT_MIN, BOCA_INPUT_MAX, BOCA_MIN, BOCA_MAX), BOCA_OPEN_LIVE, BOCA_MAX);
 
-  // DEBUG temporal (2026-08-12): medir el valor real de data[1] en reposo
-  // para calibrar BOCA_INPUT_MIN/MAX con datos reales en vez de adivinar.
-  // Sacar despues de medir.
-  static uint32_t debug_timer;
-  if (millis() > debug_timer)
-  {
-    debug_timer = millis() + 300;
-    Serial.print("data[1] (indice) = ");
-    Serial.print(data[1]);
-    Serial.print("  boca_pos = ");
-    Serial.println(boca_pos);
-  }
-
-  // Pan: yaw relativo (integracion de giroscopio).
-  uint16_t pan_pos = clampPos(PAN_NEUTRAL + yaw_accum * PAN_SENSITIVITY, PAN_LIVE_MIN, PAN_LIVE_MAX);
+  // Pan: yaw relativo (integracion de giroscopio). Restringido a un solo lado
+  // (PAN_RIGHT_IS_MAX): el yaw hacia el otro lado se clampea contra el neutral,
+  // no contra el extremo -- el puppet no cruza al lado izquierdo.
+#if PAN_RIGHT_IS_MAX
+  uint16_t pan_pos = clampPos(PAN_NEUTRAL + yaw_accum * PAN_SENSITIVITY, PAN_NEUTRAL, PAN_LIVE_MAX);
+#else
+  uint16_t pan_pos = clampPos(PAN_NEUTRAL + yaw_accum * PAN_SENSITIVITY, PAN_LIVE_MIN, PAN_NEUTRAL);
+#endif
 
   // Tilt y Roll (2026-08-12, corregido con prueba real): lo que el firmware llama
   // "eje X" (radianX_last) es en la practica el movimiento de muneca adelante/atras,
   // y "eje Y" (radianY_last) el de inclinar de lado -- al reves de lo asumido original.
   // (2026-08-12) Servo 5 generaba mucho ruido -- se saca del tilt y se deja fijo
-  // en su neutral. Servo 4 pasa a ser el driver principal del tilt; servo 3
-  // lo sigue como acompanamiento sutil (como antes).
+  // en su neutral. (2026-08-13) Servo 3 pasa a ser el driver principal del tilt
+  // (antes era servo 4); servo 4 ahora lo sigue como acompanamiento sutil.
   uint16_t tronco_pos = TRONCO_NEUTRAL;  // servo 5: fijo, ya no responde al tilt
-  uint16_t tiltA_pos  = clampPos(TILT_A_NEUTRAL + radianX_last * TILT_A_SENSITIVITY, TILT_A_MIN, TILT_A_MAX);
-  uint16_t tiltB_pos  = clampPos(TILT_B_NEUTRAL + radianX_last * TILT_B_PRIMARY_SENSITIVITY, TILT_B_MIN, TILT_B_MAX);
-  uint16_t roll_pos   = clampPos(ROLL_NEUTRAL + radianY_last * ROLL_SENSITIVITY, ROLL_MIN, ROLL_MAX);
+  // (2026-08-13) Invertido: el tilt se movia hacia el lado contrario al esperado.
+  uint16_t tiltA_pos  = clampPos(TILT_A_NEUTRAL - radianX_last * TILT_A_PRIMARY_SENSITIVITY, TILT_A_MIN, TILT_A_MAX);
+  uint16_t tiltB_pos  = clampPos(TILT_B_NEUTRAL - radianX_last * TILT_B_SENSITIVITY, TILT_B_MIN, TILT_B_MAX);
+  // (2026-08-13) Invertido: se movia hacia el lado contrario al esperado.
+  uint16_t roll_pos   = clampPos(ROLL_NEUTRAL - radianY_last * ROLL_SENSITIVITY, ROLL_MIN, ROLL_MAX);
 
   static uint16_t last_boca = 0, last_pan = 0, last_tronco = 0, last_tiltA = 0, last_tiltB = 0, last_roll = 0;
   bool changed = abs((int)boca_pos - (int)last_boca) > PUPPET_DEADBAND
@@ -789,7 +802,10 @@ void loop() {
           // Tambien resetea el yaw acumulado (Pan) para arrancar centrado.
           yaw_accum = 0;
           lsc.moveServos(6, 1000,
-                         SERVO_BOCA, BOCA_NEUTRAL,
+                         // BOCA_MAX (no BOCA_NEUTRAL): es la posicion fisicamente
+                         // cerrada (verificado 2026-08-13) -- BOCA_NEUTRAL(299)
+                         // esta cerca del extremo abierto.
+                         SERVO_BOCA, BOCA_MAX,
                          SERVO_ROLL, ROLL_NEUTRAL,
                          SERVO_TILT_FINO_A, TILT_A_NEUTRAL,
                          SERVO_TILT_FINO_B, TILT_B_NEUTRAL,
