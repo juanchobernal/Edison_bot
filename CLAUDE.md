@@ -185,19 +185,20 @@ Confirmado en prueba real: tilt en servo 4 funciona mejor (menos ruido) que en s
 
 **Nota — batería del guante**: no hay forma de leer el nivel de batería por software. Revisado el esquemático (`Wireless Glove/3. Specification & Diagram/2. Schematic Diagram/Wireless Glove Controller Diagram.pdf`): el único LED de alimentación es un simple "power on" (R1+LED tras el regulador AMS1117), no hay ningún ADC conectado a VBAT. Working voltage según specs: 6-8.4V (LiPo 2S típico). Para confirmar carga real hay que medir con multímetro en el conector P1 (VBAT/GND) del guante.
 
+**Decimotercer ajuste — Tilt pasa de servo 4 a servo 3 (2026-08-13):** el usuario pidió que el driver principal del tilt fuera el servo 3 en vez del 4. Se intercambiaron las sensibilidades: `TILT_A_PRIMARY_SENSITIVITY=4.0` ahora en servo 3 (antes era `TILT_B_PRIMARY_SENSITIVITY` en servo 4), y `TILT_B_SENSITIVITY=0.4` (acompañamiento sutil) pasa al servo 4. Primera prueba salió invertido — se le puso el signo negativo a `radianX_last` en ambos (`tiltA_pos`/`tiltB_pos`). Confirmado en prueba real. **Nota**: esto también resolvió el pendiente "movimiento hacia abajo/hombros" de sesiones anteriores — el usuario confirmó que ya quedó cubierto por este ajuste (no era un eje nuevo, era este mismo tilt).
+
+**Decimocuarto ajuste — Pan aún más sensible (2026-08-13):** `PAN_SENSITIVITY` subido de 10.0 a 18.0 — seguía pidiendo un giro de muñeca demasiado extenso. Confirmado en prueba real.
+
+**Git (2026-08-13):** se creó el repo remoto `https://github.com/juanchobernal/Edison_bot` (usuario `juanchobernal`, SSH ya autenticado). Se agregó como `origin` (`git@github.com:juanchobernal/Edison_bot.git`), se commitearon todos los cambios de esta sesión y se pusheó `master`. Verificado con `git ls-remote` que el HEAD remoto coincide con el local.
+
 **Pendiente/no validado todavía (cierre de sesión 2026-08-13):**
-1. **Boca**: ajustar la **velocidad** de movimiento (hoy `Time=50` fijo para los 6 servos en `run_puppet`, capaz la boca necesita su propio tiempo de movimiento) — no se tocó esta vez, solo sensibilidad/dirección/tope.
-2. **Movimiento hacia abajo/hombros**: el usuario pidió ajustar esto pero no se llegó a precisar qué servo/eje es (¿tilt en servo 4? ¿tronco en servo 5?) — no es lo mismo que Roll/servo 2 (ya resuelto arriba, era el movimiento lateral de muñeca) — aclarar en la próxima sesión antes de tocar código.
-3. Confirmar el decaimiento del yaw (`YAW_DECAY=0.995`) en más prueba real, ahora con el Pan restringido a un solo lado.
-4. Considerar escribir los límites de ángulo calibrados directo en la memoria persistente de cada servo (`SERVO_ANGLE_LIMIT_WRITE`) como red de seguridad adicional a nivel hardware.
-5. Confirmar carga de batería del guante con multímetro (ver nota arriba) si se sospecha comportamiento errático relacionado a bajo voltaje.
+1. **Boca**: ajustar la **velocidad** de movimiento (hoy `Time=50` fijo para los 6 servos en `run_puppet`, capaz la boca necesita su propio tiempo de movimiento) — no se tocó en esta sesión, solo sensibilidad/dirección/tope.
+2. Confirmar el decaimiento del yaw (`YAW_DECAY=0.995`) en más prueba real, con el Pan ya restringido a un solo lado y en `PAN_SENSITIVITY=18.0`.
+3. Considerar escribir los límites de ángulo calibrados directo en la memoria persistente de cada servo (`SERVO_ANGLE_LIMIT_WRITE`) como red de seguridad adicional a nivel hardware.
+4. Confirmar carga de batería del guante con multímetro (ver nota arriba) si se sospecha comportamiento errático relacionado a bajo voltaje — no hay forma de leerla por software.
+5. Revisar si hace falta retomar el diseño de alimentación portátil (LiPo) para el xArm ESP32 y el guante — el diseño anterior (2S para el ESP32, pre-pivote SO-ARM101) quedó fuera de este documento tras la corrección del 2026-08-12; reconfirmar requerimientos desde cero si aplica.
+6. Opcional: re-explorar rango de servos 3 y 4 (rango chico calibrado, ~85-126, sin confirmar si es límite mecánico real o falta explorar más).
 
 ## Pendiente (próxima sesión)
 
-1. ~~Identificar puerto serie del guante~~ — hecho (`/dev/cu.usbserial-3`).
-2. ~~Calibrar el xArm ESP32~~ — hecho (ver tabla arriba y `scripts/puppet_calibration.json`). Opcional: re-explorar rango de servos 3 y 4 (rango chico, sin confirmar si es límite mecánico real).
-3. Confirmar/ajustar la tabla DOF→función del puppet (Pan/Tilt/Lados/Boca/Idle) contra la disposición mecánica real del xArm ESP32 y el puppet ya ensamblados, usando los IDs y rangos ya calibrados.
-4. Diseñar el mapeo de gestos custom del guante para el puppet: reemplazar el 1:1 dedo→servo por defecto por gestos pensados para animar boca/pan/tilt/roll/idle de forma natural (no para operar un brazo genérico de agarre).
-5. Editar `Wireless Glove/2. Software Tools/2. Source Code/lehand/lehand.ino` con el nuevo mapeo de gestos, y flashearlo al guante vía Arduino IDE por su puerto USB.
-6. Emparejar guante↔brazo por Bluetooth (modo 5, botón K3 + DEL) y probar en vivo el movimiento natural del puppet con el mapeo custom.
-7. Revisar si hace falta retomar el diseño de alimentación portátil (LiPo) para el xArm ESP32 y el guante — el diseño anterior (2S para el ESP32, pre-pivote SO-ARM101) quedó fuera de este documento tras la corrección del 2026-08-12; reconfirmar requerimientos desde cero si aplica.
+Todo el trabajo de calibración inicial y diseño del mapeo de gestos (identificar puerto del guante, calibrar el xArm ESP32, mapear DOF→función, diseñar y flashear el mapeo custom en `lehand.ino`, emparejar y probar en vivo) está **hecho y confirmado en prueba real** — ver ajustes primero a decimocuarto arriba. El repo ya está en GitHub. Lo que queda es afinar el punteo de "Pendiente/no validado todavía" de arriba (velocidad de la boca, decay del yaw, red de seguridad de límites de servo, batería, alimentación portátil).
